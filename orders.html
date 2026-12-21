@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الطلبات الواردة</title>
+    <style>
+        * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; margin: 0; padding: 0; }
+        body { background: #f4f6f9; }
+        nav { background: #2c3e50; padding: 12px; display: flex; justify-content: space-around; flex-wrap: wrap; gap: 8px; }
+        nav a { color: white; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 0.9rem; background: rgba(255,255,255,0.1); }
+        nav a.active { background: #27ae60; font-weight: bold; }
+        .container { max-width: 600px; margin: 20px auto; padding: 0 15px; }
+        .order-card { background: white; padding: 15px; border-radius: 12px; margin-bottom: 15px; border-right: 5px solid #27ae60; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .order-header { display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 10px; }
+        .order-items { background: #f9f9f9; padding: 10px; border-radius: 8px; margin: 10px 0; }
+        .btn-done { background: #27ae60; color: white; border: none; padding: 10px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 8px; }
+    </style>
+</head>
+<body>
+<nav>
+    <a href="orders.html" class="active">📥 الطلبات الواردة</a>
+    <a href="add-product.html">➕ إضافة بضاعة</a>
+    <a href="edit-products.html">✏️ تعديل الأسعار</a>
+    <a href="index.html">🛒 المتجر</a>
+</nav>
+<div class="container">
+    <h2 style="margin-bottom: 15px; color: #2c3e50;">📥 طلبات الزبائن المباشرة</h2>
+    <div id="ordersContainer">جاري انتظار الطلبات...</div>
+</div>
+<script type="module">
+    if (sessionStorage.getItem("adminAuth") !== "true") {
+        const p = prompt("🔒 أدخل كلمة مرور المدير:");
+        if (p === "1234567") sessionStorage.setItem("adminAuth", "true");
+        else window.location.href = "index.html";
+    }
+    const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
+    const { initializeApp } = await import(base + "firebase-app.js");
+    const { getFirestore, collection, onSnapshot, doc, deleteDoc, query, orderBy } = await import(base + "firebase-firestore.js");
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyAK7xvvv0vrBvnsIjrDCxmOQN06g_Q-PWM",
+        authDomain: "tldate-41c22." + "firebaseapp.com",
+        projectId: "tldate-41c22",
+        storageBucket: "tldate-41c22.firebasestorage.app",
+        messagingSenderId: "926287645425",
+        appId: "1:926287645425:web:f80ee724ec3e6d40e0f750"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const q = query(collection(db, "orders"), orderBy("createdAt", "desc"));
+
+    onSnapshot(q, (snapshot) => {
+        const container = document.getElementById('ordersContainer');
+        if (snapshot.empty) { container.innerHTML = "<p style='text-align:center; padding: 20px;'>لا توجد طلبات جديدة حالياً.</p>"; return; }
+        container.innerHTML = "";
+        snapshot.forEach((docSnap) => {
+            const ord = docSnap.data(); const id = docSnap.id;
+            const itemsHtml = ord.items.map(i => `<div>• ${i.name} (الكمية: ${i.qty}) - ${i.price * i.qty}</div>`).join('');
+            container.innerHTML += `
+                <div class="order-card">
+                    <div class="order-header"><strong>👤 ${ord.customer.name}</strong><span style="color:#27ae60; font-weight:bold;">المجموع: ${ord.total}</span></div>
+                    <div>📞 الهاتف: <a href="tel:${ord.customer.phone}">${ord.customer.phone}</a></div>
+                    <div>📍 العنوان: ${ord.customer.address}</div>
+                    <div class="order-items">${itemsHtml}</div>
+                    <button class="btn-done" onclick="completeOrder('${id}')">✅ تم التسليم وحذف الطلب</button>
+                </div>`;
+        });
+    });
+
+    window.completeOrder = async (id) => {
+        if (confirm("هل تم تسليم الطلب وتريد إزالته من القائمة؟")) await deleteDoc(doc(db, "orders", id));
+    };
+</script>
+</body>
+</html>
