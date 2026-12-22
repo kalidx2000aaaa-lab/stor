@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>متجر البقالة</title>
+    <title>المتجر الإلكتروني</title>
     <style>
         * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; margin: 0; padding: 0; }
         body { background-color: #f4f6f9; color: #333; padding-bottom: 80px; }
@@ -36,7 +36,7 @@
 </head>
 <body>
 <header>
-    <h1>🛒 متجر البقالة</h1>
+    <h1 id="storeHeaderTitle">🛒 المتجر الإلكتروني</h1>
     <button class="lock-btn" onclick="openAdminLock()">🔒</button>
 </header>
 <div class="user-bar" id="userBar">
@@ -72,8 +72,7 @@
     </div>
 </div>
 <script type="module">
-const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
-
+    const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
     const { initializeApp } = await import(base + "firebase-app.js");
     const { getFirestore, collection, onSnapshot, addDoc, serverTimestamp } = await import(base + "firebase-firestore.js");
 
@@ -89,6 +88,29 @@ const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     let allProducts = [], cart = [];
+
+    // تحديد كود المتجر (إما من رابط الباركود أو من ذاكرة الجهاز)
+    const urlParams = new URLSearchParams(window.location.search);
+    let storeId = urlParams.get('store');
+    if (storeId) {
+        storeId = storeId.trim();
+        localStorage.setItem("visitor_store_id", storeId);
+    } else {
+        storeId = localStorage.getItem("my_store_id") || localStorage.getItem("visitor_store_id");
+    }
+
+    window.openAdminLock = () => {
+        const savedAdminStore = localStorage.getItem("my_store_id");
+        if (savedAdminStore) {
+            window.location.href = "orders.html";
+            return;
+        }
+        const pass = prompt("🔒 أدخل الكود السري لمتجرك للدخول للإدارة:");
+        if (pass && pass.trim() !== "") {
+            localStorage.setItem("my_store_id", pass.trim());
+            window.location.href = "orders.html";
+        }
+    };
 
     function checkCustomer() {
         const cust = JSON.parse(localStorage.getItem('groceryCustomer'));
@@ -115,24 +137,25 @@ const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
     window.openLoginModal = () => document.getElementById('loginModal').style.display = 'flex';
     window.closeModal = (id) => document.getElementById(id).style.display = 'none';
 
-    window.openAdminLock = () => {
-        const pass = prompt("🔒 أدخل كلمة مرور المدير:");
-        if (pass === "1234567") {
-            sessionStorage.setItem("adminAuth", "true");
-            window.location.href = "orders.html";
-        } else if (pass !== null) alert("❌ كلمة المرور غير صحيحة!");
-    };
-
-    onSnapshot(collection(db, "products"), (snapshot) => {
-        allProducts = [];
-        snapshot.forEach((doc) => allProducts.push({ id: doc.id, ...doc.data() }));
-        renderProducts(allProducts);
-    });
+    if (storeId) {
+        document.getElementById('storeHeaderTitle').innerText = "🛒 متجر: " + storeId;
+        onSnapshot(collection(db, "stores", storeId, "products"), (snapshot) => {
+            allProducts = [];
+            snapshot.forEach((doc) => allProducts.push({ id: doc.id, ...doc.data() }));
+            renderProducts(allProducts);
+        });
+    } else {
+        document.getElementById('productsGrid').innerHTML = `
+            <div style="text-align:center; grid-column: 1/-1; padding: 30px;">
+                <p style="margin-bottom:15px; font-weight:bold;">👋 أهلاً بك! لم يتم تحديد متجر بعد.</p>
+                <p style="color:#666; font-size:0.9rem;">إذا كنت زبوناً: امسح باركود المحل.<br>إذا كنت صاحب المحل: اضغط على القفل 🔒 بالأعلى وأدخل كود متجرك.</p>
+            </div>`;
+    }
 
     function renderProducts(products) {
         const grid = document.getElementById('productsGrid');
         if (products.length === 0) {
-            grid.innerHTML = '<p style="text-align:center; grid-column: 1/-1; padding: 20px;">لا توجد منتجات حالياً.</p>';
+            grid.innerHTML = '<p style="text-align:center; grid-column: 1/-1; padding: 20px;">لا توجد منتجات مضافة في هذا المتجر حالياً.</p>';
             return;
         }
         grid.innerHTML = products.map(p => `
@@ -190,6 +213,7 @@ const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
     };
 
     window.submitOrder = async () => {
+        if (!storeId) return alert("يرجى مسح باركود المتجر أولاً!");
         const cust = JSON.parse(localStorage.getItem('groceryCustomer'));
         if (!cust) return openLoginModal();
         if (cart.length === 0) return;
@@ -197,14 +221,14 @@ const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
         btn.disabled = true; btn.innerText = "جاري الإرسال...";
         const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.qty), 0);
         try {
-            await addDoc(collection(db, "orders"), { customer: cust, items: cart, total: total, status: "جديد", createdAt: serverTimestamp() });
-            alert("✅ تم إرسال طلبك بنجاح!");
+            await addDoc(collection(db, "stores", storeId, "orders"), { customer: cust, items: cart, total: total, status: "جديد", createdAt: serverTimestamp() });
+            alert("✅ تم إرسال طلبك بنجاح لصاحب المتجر!");
             cart = []; updateCartUI(); closeModal('cartModal');
         } catch (e) { alert("خطأ: " + e.message); }
         finally { btn.disabled = false; btn.innerText = "✅ أوكيه - إرسال الطلب للبائع"; }
     };
 
-    checkCustomer();
+    if (storeId) checkCustomer();
 </script>
 </body>
 </html>
