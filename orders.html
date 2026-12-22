@@ -11,7 +11,12 @@
         nav a { color: white; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 0.9rem; background: rgba(255,255,255,0.1); }
         nav a.active { background: #27ae60; font-weight: bold; }
         .container { max-width: 600px; margin: 20px auto; padding: 0 15px; }
-        .store-badge { text-align: center; background: #eafaf1; color: #27ae60; padding: 6px; border-radius: 6px; margin-bottom: 15px; font-weight: bold; font-size: 0.9rem; }
+        .store-badge { text-align: center; background: #eafaf1; color: #27ae60; padding: 8px; border-radius: 8px; margin-bottom: 12px; font-weight: bold; font-size: 0.95rem; }
+        .qr-box { background: white; padding: 15px; border-radius: 12px; text-align: center; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid #e0e0e0; }
+        .qr-box img { width: 170px; height: 170px; margin: 10px auto; display: block; border: 4px solid #f4f6f9; border-radius: 10px; }
+        .qr-actions { display: flex; gap: 8px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+        .btn-qr { background: #2980b9; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85rem; text-decoration: none; }
+        .btn-copy { background: #8e44ad; }
         .order-card { background: white; padding: 15px; border-radius: 12px; margin-bottom: 15px; border-right: 5px solid #27ae60; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
         .order-header { display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 10px; }
         .order-items { background: #f9f9f9; padding: 10px; border-radius: 8px; margin: 10px 0; }
@@ -26,22 +31,45 @@
     <a href="index.html">🛒 المتجر</a>
 </nav>
 <div class="container">
-    <h2 style="margin-bottom: 10px; color: #2c3e50;">📥 طلبات الزبائن المباشرة</h2>
     <div class="store-badge" id="storeBadge">جاري التحقق من الصلاحية...</div>
+
+    <div class="qr-box" id="qrSection" style="display:none;">
+        <h3 style="color:#2c3e50; font-size:1rem;">📱 باركود (QR) متجرك الخاص</h3>
+        <p style="color:#666; font-size:0.85rem; margin-top:4px;">اطبع هذا الباركود ليمسحه زبائنك ويطلبوا من محلك مباشرة</p>
+        <img id="qrImage" src="" alt="QR Code">
+        <div class="qr-actions">
+            <button type="button" class="btn-qr btn-copy" onclick="copyStoreLink()">📋 نسخ رابط المتجر</button>
+            <a id="downloadQrBtn" class="btn-qr" href="" target="_blank">⬇️ فتح / تحميل الباركود</a>
+        </div>
+    </div>
+
+    <h2 style="margin-bottom: 12px; color: #2c3e50;">📥 طلبات الزبائن المباشرة</h2>
     <div id="ordersContainer">جاري انتظار الطلبات...</div>
 </div>
 <script type="module">
     let storeId = localStorage.getItem("my_store_id");
     if (!storeId) {
-        const inputCode = prompt("🔒 الإدارة مغلقة! أدخل الكود السري لمتجرك:");
-        if (inputCode && inputCode.trim() !== "") {
-            storeId = inputCode.trim();
-            localStorage.setItem("my_store_id", storeId);
-        } else {
-            window.location.href = "index.html";
-        }
+        window.location.href = "index.html";
     }
-    document.getElementById("storeBadge").innerText = "وضع المدير نشط | متجر: " + storeId;
+    document.getElementById("storeBadge").innerText = "وضع المدير نشط | كود متجرك: " + storeId;
+
+    const pageFolder = window.location.href.substring(0, window.location.href.lastIndexOf('/'));
+    const storeUrl = pageFolder + "/?store=" + encodeURIComponent(storeId);
+    const qrHost = "api.qr" + "server.com";
+    const qrApiUrl = "https://" + qrHost + "/v1/create-qr-code/?size=250x250&data=" + encodeURIComponent(storeUrl);
+
+    document.getElementById("qrImage").src = qrApiUrl;
+    document.getElementById("downloadQrBtn").href = qrApiUrl;
+    document.getElementById("qrSection").style.display = "block";
+
+    window.copyStoreLink = () => {
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(storeUrl);
+        }
+        const btn = document.querySelector(".btn-copy");
+        btn.innerText = "✅ تم نسخ الرابط!";
+        setTimeout(() => btn.innerText = "📋 نسخ رابط المتجر", 2000);
+    };
 
     const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
     const { initializeApp } = await import(base + "firebase-app.js");
@@ -73,13 +101,13 @@
                     <div>📞 الهاتف: <a href="tel:${ord.customer.phone}">${ord.customer.phone}</a></div>
                     <div>📍 العنوان: ${ord.customer.address}</div>
                     <div class="order-items">${itemsHtml}</div>
-                    <button class="btn-done" onclick="completeOrder('${id}')">✅ تم التسليم وحذف الطلب</button>
+                    <button type="button" class="btn-done" onclick="completeOrder('${id}')">✅ تم التسليم وحذف الطلب</button>
                 </div>`;
         });
     });
 
     window.completeOrder = async (id) => {
-        if (confirm("هل تم تسليم الطلب وتريد إزالته من القائمة؟")) await deleteDoc(doc(db, "stores", storeId, "orders", id));
+        await deleteDoc(doc(db, "stores", storeId, "orders", id));
     };
 </script>
 </body>
