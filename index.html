@@ -161,3 +161,125 @@
 
     window.openMyOrders = async () => {
         if (!storeId) return alert("لم يتم تحديد متجر!");
+                const cust = JSON.parse(localStorage.getItem('groceryCustomer'));
+        if (!cust || !cust.phone) return openLoginModal();
+        document.getElementById('myOrdersModal').style.display = 'flex';
+        const listDiv = document.getElementById('myOrdersList');
+        listDiv.innerHTML = "<p style='text-align:center;'>جاري البحث عن طلباتك...</p>";
+        try {
+            const q = query(collection(db, "stores", storeId, "orders"), where("customer.phone", "==", cust.phone));
+            const snap = await getDocs(q);
+            if (snap.empty) {
+                listDiv.innerHTML = "<p style='text-align:center; padding:15px;'>لا توجد طلبات مسجلة برقمك حالياً.</p>";
+                return;
+            }
+            listDiv.innerHTML = "";
+            snap.forEach(docSnap => {
+                const ord = docSnap.data();
+                const itemsTxt = ord.items.map(i => "• " + i.name + " (×" + i.qty + ")").join('<br>');
+                listDiv.innerHTML += `
+                    <div class="my-order-box">
+                        <div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom:5px;">
+                            <span>الحالة: ${ord.status || 'قيد التجهيز'}</span>
+                            <span style="color:#27ae60;">المجموع: ${ord.total}</span>
+                        </div>
+                        <div>${itemsTxt}</div>
+                    </div>`;
+            });
+        } catch (e) { listDiv.innerHTML = "<p>حدث خطأ أثناء جلب الطلبات.</p>"; }
+    };
+
+    if (storeId) {
+        document.getElementById('storeHeaderTitle').innerText = "🛒 متجر: " + storeId;
+        checkCustomer();
+        onSnapshot(collection(db, "stores", storeId, "products"), (snapshot) => {
+            allProducts = [];
+            snapshot.forEach((doc) => allProducts.push({ id: doc.id, ...doc.data() }));
+            renderProducts(allProducts);
+        });
+    } else {
+        document.getElementById('productsGrid').innerHTML = `
+            <div style="text-align:center; grid-column: 1/-1; padding: 30px;">
+                <p style="margin-bottom:15px; font-weight:bold;">👋 أهلاً بك! لم يتم تحديد متجر بعد.</p>
+                <p style="color:#666; font-size:0.9rem;">إذا كنت زبوناً: امسح باركود المحل.<br>إذا كنت صاحب المحل: اضغط على القفل 🔒 بالأعلى وأدخل كود التفعيل.</p>
+            </div>`;
+    }
+
+    function renderProducts(products) {
+        const grid = document.getElementById('productsGrid');
+        if (products.length === 0) {
+            grid.innerHTML = '<p style="text-align:center; grid-column: 1/-1; padding: 20px;">لا توجد منتجات مضافة في هذا المتجر حالياً.</p>';
+            return;
+        }
+        grid.innerHTML = products.map(p => `
+            <div class="product-card">
+                ${p.image && p.image.startsWith('http') ? `<img src="${p.image}" class="product-img">` : `<div class="product-icon">${p.image || '📦'}</div>`}
+                <div class="product-title">${p.name}</div>
+                <div class="product-price">${p.price}</div>
+                <button class="add-btn" onclick="addToCart('${p.id}')">+ أضف للسلة</button>
+            </div>
+        `).join('');
+    }
+
+    window.filterProducts = () => {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        renderProducts(allProducts.filter(p => p.name.toLowerCase().includes(q)));
+    };
+
+    window.addToCart = (id) => {
+        const prod = allProducts.find(p => p.id === id);
+        const existing = cart.find(c => c.id === id);
+        if (existing) existing.qty++;
+        else cart.push({ ...prod, qty: 1 });
+        updateCartUI();
+    };
+
+    function updateCartUI() {
+        const count = cart.reduce((sum, item) => sum + item.qty, 0);
+        const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.qty), 0);
+        document.getElementById('cartCount').innerText = count;
+        document.getElementById('cartTotal').innerText = total;
+        document.getElementById('modalTotal').innerText = total;
+        document.getElementById('cartBar').style.display = count > 0 ? 'flex' : 'none';
+    }
+
+    window.openCartModal = () => {
+        document.getElementById('cartItemsContainer').innerHTML = cart.map((item, idx) => `
+            <div class="cart-item">
+                <div><strong>${item.name}</strong><br><small>${item.price} × ${item.qty}</small></div>
+                <div class="qty-controls">
+                    <button onclick="changeQty(${idx}, 1)">+</button>
+                    <span style="margin: 0 8px;">${item.qty}</span>
+                    <button onclick="changeQty(${idx}, -1)">-</button>
+                </div>
+            </div>
+        `).join('');
+        document.getElementById('cartModal').style.display = 'flex';
+    };
+
+    window.changeQty = (idx, delta) => {
+        cart[idx].qty += delta;
+        if (cart[idx].qty <= 0) cart.splice(idx, 1);
+        updateCartUI();
+        if (cart.length === 0) closeModal('cartModal');
+        else openCartModal();
+    };
+
+    window.submitOrder = async () => {
+        if (!storeId) return alert("يرجى مسح باركود المتجر أولاً!");
+        const cust = JSON.parse(localStorage.getItem('groceryCustomer'));
+        if (!cust) return openLoginModal();
+        if (cart.length === 0) return;
+        const btn = document.getElementById('confirmOrderBtn');
+        btn.disabled = true; btn.innerText = "جاري الإرسال...";
+        const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.qty), 0);
+        try {
+            await addDoc(collection(db, "stores", storeId, "orders"), { customer: cust, items: cart, total: total, status: "جديد", createdAt: serverTimestamp() });
+            alert("✅ تم إرسال طلبك بنجاح! يمكنك متابعته من زر (طلباتي).");
+            cart = []; updateCartUI(); closeModal('cartModal');
+        } catch (e) { alert("خطأ: " + e.message); }
+        finally { btn.disabled = false; btn.innerText = "✅ أوكيه - إرسال الطلب للبائع"; }
+    };
+</script>
+</body>
+</html>
