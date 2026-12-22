@@ -10,8 +10,10 @@
         header { background: #2c3e50; color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
         header h1 { font-size: 1.2rem; }
         .lock-btn { background: rgba(255,255,255,0.15); border: none; color: white; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; }
-        .user-bar { background: #e8f4f8; padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; border-bottom: 1px solid #d0e3eb; }
-        .user-bar button { background: #3498db; color: white; border: none; padding: 4px 10px; border-radius: 5px; cursor: pointer; }
+        .user-bar { background: #e8f4f8; padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; border-bottom: 1px solid #d0e3eb; gap: 6px; }
+        .user-actions { display: flex; gap: 6px; }
+        .user-bar button { background: #3498db; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85rem; }
+        .btn-orders { background: #e67e22 !important; }
         .search-box { padding: 15px; }
         .search-box input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 1rem; }
         .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 0 15px; }
@@ -23,7 +25,7 @@
         .add-btn { background: #27ae60; color: white; border: none; padding: 8px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; }
         .cart-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #27ae60; color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); cursor: pointer; z-index: 99; }
         .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 200; justify-content: center; align-items: center; padding: 15px; }
-        .modal-content { background: white; padding: 20px; border-radius: 15px; width: 100%; max-width: 400px; max-height: 85vh; overflow-y: auto; }
+        .modal-content { background: white; padding: 20px; border-radius: 15px; width: 100%; max-width: 420px; max-height: 85vh; overflow-y: auto; }
         .modal-content h2 { margin-bottom: 15px; font-size: 1.2rem; color: #2c3e50; }
         .form-group { margin-bottom: 12px; }
         .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
@@ -32,6 +34,7 @@
         .btn-close { background: #e74c3c; color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; margin-top: 10px; width: 100%; }
         .cart-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding: 10px 0; }
         .qty-controls button { background: #eee; border: none; width: 28px; height: 28px; border-radius: 5px; font-weight: bold; cursor: pointer; }
+        .my-order-box { background: #f9f9f9; border: 1px solid #e0e0e0; border-right: 4px solid #e67e22; border-radius: 8px; padding: 10px; margin-bottom: 10px; font-size: 0.9rem; }
     </style>
 </head>
 <body>
@@ -41,7 +44,10 @@
 </header>
 <div class="user-bar" id="userBar">
     <span id="welcomeText">مرحباً بك!</span>
-    <button onclick="openLoginModal()">تعديل بياناتي</button>
+    <div class="user-actions">
+        <button class="btn-orders" onclick="openMyOrders()">📋 طلباتي</button>
+        <button onclick="openLoginModal()">بياناتي</button>
+    </div>
 </div>
 <div class="search-box">
     <input type="text" id="searchInput" placeholder="🔍 ابحث عن منتج..." onkeyup="filterProducts()">
@@ -71,10 +77,17 @@
         <button class="btn-close" onclick="closeModal('cartModal')">إغلاق</button>
     </div>
 </div>
+<div class="modal" id="myOrdersModal">
+    <div class="modal-content">
+        <h2>📋 طلباتي السابقة والحالية</h2>
+        <div id="myOrdersList">جاري جلب طلباتك...</div>
+        <button class="btn-close" onclick="closeModal('myOrdersModal')">إغلاق</button>
+    </div>
+</div>
 <script type="module">
     const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
     const { initializeApp } = await import(base + "firebase-app.js");
-    const { getFirestore, collection, onSnapshot, addDoc, serverTimestamp } = await import(base + "firebase-firestore.js");
+    const { getFirestore, collection, onSnapshot, addDoc, getDocs, query, where, serverTimestamp } = await import(base + "firebase-firestore.js");
 
     const firebaseConfig = {
         apiKey: "AIzaSyAK7xvvv0vrBvnsIjrDCxmOQN06g_Q-PWM",
@@ -89,7 +102,14 @@
     const db = getFirestore(app);
     let allProducts = [], cart = [];
 
-    // تحديد كود المتجر (إما من رابط الباركود أو من ذاكرة الجهاز)
+    const validCodes = [
+        "ST-8492","ST-3910","ST-7264","ST-1583","ST-9047","ST-6321","ST-4819","ST-2750","ST-5194","ST-8632",
+        "ST-1409","ST-7935","ST-3284","ST-6517","ST-9402","ST-2846","ST-5713","ST-8105","ST-4398","ST-6924",
+        "ST-1752","ST-9638","ST-3041","ST-7589","ST-5206","ST-8841","ST-2197","ST-6473","ST-4915","ST-7308",
+        "ST-1864","ST-9251","ST-3792","ST-5480","ST-8016","ST-2639","ST-6174","ST-4528","ST-7891","ST-3405",
+        "ST-9162","ST-5837","ST-2094","ST-6748","ST-4182","ST-8359","ST-1926","ST-7410","ST-3685","ST-9503"
+    ];
+
     const urlParams = new URLSearchParams(window.location.search);
     let storeId = urlParams.get('store');
     if (storeId) {
@@ -101,14 +121,16 @@
 
     window.openAdminLock = () => {
         const savedAdminStore = localStorage.getItem("my_store_id");
-        if (savedAdminStore) {
+        if (savedAdminStore && validCodes.includes(savedAdminStore)) {
             window.location.href = "orders.html";
             return;
         }
-        const pass = prompt("🔒 أدخل الكود السري لمتجرك للدخول للإدارة:");
-        if (pass && pass.trim() !== "") {
+        const pass = prompt("🔒 أدخل كود التفعيل الخاص بمتجرك:");
+        if (pass && validCodes.includes(pass.trim())) {
             localStorage.setItem("my_store_id", pass.trim());
             window.location.href = "orders.html";
+        } else if (pass !== null) {
+            alert("❌ كود التفعيل غير صحيح! يرجى الحصول على كود رسمي من المطور.");
         }
     };
 
@@ -137,98 +159,5 @@
     window.openLoginModal = () => document.getElementById('loginModal').style.display = 'flex';
     window.closeModal = (id) => document.getElementById(id).style.display = 'none';
 
-    if (storeId) {
-        document.getElementById('storeHeaderTitle').innerText = "🛒 متجر: " + storeId;
-        onSnapshot(collection(db, "stores", storeId, "products"), (snapshot) => {
-            allProducts = [];
-            snapshot.forEach((doc) => allProducts.push({ id: doc.id, ...doc.data() }));
-            renderProducts(allProducts);
-        });
-    } else {
-        document.getElementById('productsGrid').innerHTML = `
-            <div style="text-align:center; grid-column: 1/-1; padding: 30px;">
-                <p style="margin-bottom:15px; font-weight:bold;">👋 أهلاً بك! لم يتم تحديد متجر بعد.</p>
-                <p style="color:#666; font-size:0.9rem;">إذا كنت زبوناً: امسح باركود المحل.<br>إذا كنت صاحب المحل: اضغط على القفل 🔒 بالأعلى وأدخل كود متجرك.</p>
-            </div>`;
-    }
-
-    function renderProducts(products) {
-        const grid = document.getElementById('productsGrid');
-        if (products.length === 0) {
-            grid.innerHTML = '<p style="text-align:center; grid-column: 1/-1; padding: 20px;">لا توجد منتجات مضافة في هذا المتجر حالياً.</p>';
-            return;
-        }
-        grid.innerHTML = products.map(p => `
-            <div class="product-card">
-                ${p.image && p.image.startsWith('http') ? `<img src="${p.image}" class="product-img">` : `<div class="product-icon">${p.image || '📦'}</div>`}
-                <div class="product-title">${p.name}</div>
-                <div class="product-price">${p.price}</div>
-                <button class="add-btn" onclick="addToCart('${p.id}')">+ أضف للسلة</button>
-            </div>
-        `).join('');
-    }
-
-    window.filterProducts = () => {
-        const q = document.getElementById('searchInput').value.toLowerCase();
-        renderProducts(allProducts.filter(p => p.name.toLowerCase().includes(q)));
-    };
-
-    window.addToCart = (id) => {
-        const prod = allProducts.find(p => p.id === id);
-        const existing = cart.find(c => c.id === id);
-        if (existing) existing.qty++;
-        else cart.push({ ...prod, qty: 1 });
-        updateCartUI();
-    };
-
-    function updateCartUI() {
-        const count = cart.reduce((sum, item) => sum + item.qty, 0);
-        const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.qty), 0);
-        document.getElementById('cartCount').innerText = count;
-        document.getElementById('cartTotal').innerText = total;
-        document.getElementById('modalTotal').innerText = total;
-        document.getElementById('cartBar').style.display = count > 0 ? 'flex' : 'none';
-    }
-
-    window.openCartModal = () => {
-        document.getElementById('cartItemsContainer').innerHTML = cart.map((item, idx) => `
-            <div class="cart-item">
-                <div><strong>${item.name}</strong><br><small>${item.price} × ${item.qty}</small></div>
-                <div class="qty-controls">
-                    <button onclick="changeQty(${idx}, 1)">+</button>
-                    <span style="margin: 0 8px;">${item.qty}</span>
-                    <button onclick="changeQty(${idx}, -1)">-</button>
-                </div>
-            </div>
-        `).join('');
-        document.getElementById('cartModal').style.display = 'flex';
-    };
-
-    window.changeQty = (idx, delta) => {
-        cart[idx].qty += delta;
-        if (cart[idx].qty <= 0) cart.splice(idx, 1);
-        updateCartUI();
-        if (cart.length === 0) closeModal('cartModal');
-        else openCartModal();
-    };
-
-    window.submitOrder = async () => {
-        if (!storeId) return alert("يرجى مسح باركود المتجر أولاً!");
-        const cust = JSON.parse(localStorage.getItem('groceryCustomer'));
-        if (!cust) return openLoginModal();
-        if (cart.length === 0) return;
-        const btn = document.getElementById('confirmOrderBtn');
-        btn.disabled = true; btn.innerText = "جاري الإرسال...";
-        const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.qty), 0);
-        try {
-            await addDoc(collection(db, "stores", storeId, "orders"), { customer: cust, items: cart, total: total, status: "جديد", createdAt: serverTimestamp() });
-            alert("✅ تم إرسال طلبك بنجاح لصاحب المتجر!");
-            cart = []; updateCartUI(); closeModal('cartModal');
-        } catch (e) { alert("خطأ: " + e.message); }
-        finally { btn.disabled = false; btn.innerText = "✅ أوكيه - إرسال الطلب للبائع"; }
-    };
-
-    if (storeId) checkCustomer();
-</script>
-</body>
-</html>
+    window.openMyOrders = async () => {
+        if (!storeId) return alert("لم يتم تحديد متجر!");
