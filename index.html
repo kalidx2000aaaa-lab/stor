@@ -9,7 +9,7 @@
         body { background-color: #f4f6f9; color: #333; padding-bottom: 80px; }
         header { background: #2c3e50; color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
         header h1 { font-size: 1.2rem; }
-        .lock-btn { background: rgba(255,255,255,0.15); border: none; color: white; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; }
+        .lock-btn { background: rgba(255,255,255,0.15); border: none; color: white; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 1.2rem; }
         .user-bar { background: #e8f4f8; padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; border-bottom: 1px solid #d0e3eb; gap: 6px; }
         .user-actions { display: flex; gap: 6px; }
         .user-bar button { background: #3498db; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85rem; }
@@ -24,29 +24,32 @@
         .product-price { color: #27ae60; font-weight: bold; margin-bottom: 10px; }
         .add-btn { background: #27ae60; color: white; border: none; padding: 8px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; }
         .cart-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #27ae60; color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); cursor: pointer; z-index: 99; }
-        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 200; justify-content: center; align-items: center; padding: 15px; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); z-index: 200; justify-content: center; align-items: center; padding: 15px; }
         .modal-content { background: white; padding: 20px; border-radius: 15px; width: 100%; max-width: 420px; max-height: 85vh; overflow-y: auto; }
-        .modal-content h2 { margin-bottom: 15px; font-size: 1.2rem; color: #2c3e50; }
+        .modal-content h2 { margin-bottom: 15px; font-size: 1.2rem; color: #2c3e50; text-align: center; }
         .form-group { margin-bottom: 12px; }
         .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
-        .form-group input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; }
+        .form-group input { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
         .btn-primary { background: #27ae60; color: white; border: none; padding: 12px; width: 100%; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; margin-top: 10px; }
-        .btn-close { background: #e74c3c; color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; margin-top: 10px; width: 100%; }
+        .btn-close { background: #e74c3c; color: white; border: none; padding: 10px 15px; border-radius: 8px; cursor: pointer; margin-top: 10px; width: 100%; font-weight: bold; }
         .cart-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding: 10px 0; }
         .qty-controls button { background: #eee; border: none; width: 28px; height: 28px; border-radius: 5px; font-weight: bold; cursor: pointer; }
         .my-order-box { background: #f9f9f9; border: 1px solid #e0e0e0; border-right: 4px solid #e67e22; border-radius: 8px; padding: 10px; margin-bottom: 10px; font-size: 0.9rem; }
+        .msg-box { padding: 10px; border-radius: 8px; margin-bottom: 10px; text-align: center; font-weight: bold; display: none; }
+        .msg-err { background: #fadbd8; color: #c0392b; }
+        .msg-ok { background: #d4efdf; color: #1e8449; }
     </style>
 </head>
 <body>
 <header>
     <h1 id="storeHeaderTitle">🛒 المتجر الإلكتروني</h1>
-    <button class="lock-btn" onclick="openAdminLock()">🔒</button>
+    <button type="button" class="lock-btn" onclick="openAdminModal()">🔒</button>
 </header>
 <div class="user-bar" id="userBar">
     <span id="welcomeText">مرحباً بك!</span>
     <div class="user-actions">
-        <button class="btn-orders" onclick="openMyOrders()">📋 طلباتي</button>
-        <button onclick="openLoginModal()">بياناتي</button>
+        <button type="button" class="btn-orders" onclick="openMyOrders()">📋 طلباتي</button>
+        <button type="button" onclick="openLoginModal()">بياناتي</button>
     </div>
 </div>
 <div class="search-box">
@@ -59,31 +62,120 @@
     <span>🛍️ السلة (<span id="cartCount">0</span>)</span>
     <span>المجموع: <span id="cartTotal">0</span> | إتمام الطلب ⬅️</span>
 </div>
+
+<!-- نافذة دخول المدير المدمجة (تعمل داخل APK بدون حظر) -->
+<div class="modal" id="adminModal">
+    <div class="modal-content">
+        <h2>🔒 إدارة المتجر</h2>
+        <div id="adminMsg" class="msg-box msg-err"></div>
+        <div class="form-group">
+            <label>أدخل كود التفعيل الخاص بمتجرك:</label>
+            <input type="text" id="adminCodeInput" placeholder="مثال: ST-8492" style="text-align:center; direction:ltr; font-weight:bold;">
+        </div>
+        <button type="button" class="btn-primary" onclick="verifyAdminCode()">دخول للوحة التحكم</button>
+        <button type="button" class="btn-close" onclick="closeModal('adminModal')">إلغاء</button>
+    </div>
+</div>
+
 <div class="modal" id="loginModal">
     <div class="modal-content">
         <h2>👋 أهلاً بك في متجرنا</h2>
+        <div id="loginMsg" class="msg-box msg-err"></div>
         <div class="form-group"><label>الاسم الكامل:</label><input type="text" id="custName" placeholder="الاسم"></div>
         <div class="form-group"><label>رقم الهاتف:</label><input type="tel" id="custPhone" placeholder="رقم الهاتف"></div>
         <div class="form-group"><label>العنوان:</label><input type="text" id="custAddress" placeholder="العنوان"></div>
-        <button class="btn-primary" onclick="saveCustomerData()">حفظ ودخول للمتجر</button>
+        <button type="button" class="btn-primary" onclick="saveCustomerData()">حفظ ودخول للمتجر</button>
     </div>
 </div>
+
 <div class="modal" id="cartModal">
     <div class="modal-content">
         <h2>🛍️ سلة مشترياتك</h2>
+        <div id="orderMsg" class="msg-box msg-ok"></div>
         <div id="cartItemsContainer"></div>
         <div style="margin-top: 15px; font-weight: bold;">المجموع الكلي: <span id="modalTotal">0</span></div>
-        <button class="btn-primary" id="confirmOrderBtn" onclick="submitOrder()">✅ أوكيه - إرسال الطلب للبائع</button>
-        <button class="btn-close" onclick="closeModal('cartModal')">إغلاق</button>
+        <button type="button" class="btn-primary" id="confirmOrderBtn" onclick="submitOrder()">✅ أوكيه - إرسال الطلب للبائع</button>
+        <button type="button" class="btn-close" onclick="closeModal('cartModal')">إغلاق</button>
     </div>
 </div>
+
 <div class="modal" id="myOrdersModal">
     <div class="modal-content">
         <h2>📋 طلباتي السابقة والحالية</h2>
         <div id="myOrdersList">جاري جلب طلباتك...</div>
-        <button class="btn-close" onclick="closeModal('myOrdersModal')">إغلاق</button>
+        <button type="button" class="btn-close" onclick="closeModal('myOrdersModal')">إغلاق</button>
     </div>
 </div>
+
+<script>
+    var validCodes = [
+        "ST-8492","ST-3910","ST-7264","ST-1583","ST-9047","ST-6321","ST-4819","ST-2750","ST-5194","ST-8632",
+        "ST-1409","ST-7935","ST-3284","ST-6517","ST-9402","ST-2846","ST-5713","ST-8105","ST-4398","ST-6924",
+        "ST-1752","ST-9638","ST-3041","ST-7589","ST-5206","ST-8841","ST-2197","ST-6473","ST-4915","ST-7308",
+        "ST-1864","ST-9251","ST-3792","ST-5480","ST-8016","ST-2639","ST-6174","ST-4528","ST-7891","ST-3405",
+        "ST-9162","ST-5837","ST-2094","ST-6748","ST-4182","ST-8359","ST-1926","ST-7410","ST-3685","ST-9503"
+    ];
+
+    function openAdminModal() {
+        var saved = localStorage.getItem("my_store_id");
+        if (saved && validCodes.indexOf(saved) !== -1) {
+            window.location.href = "orders.html";
+            return;
+        }
+        document.getElementById('adminMsg').style.display = 'none';
+        document.getElementById('adminCodeInput').value = '';
+        document.getElementById('adminModal').style.display = 'flex';
+    }
+
+    function verifyAdminCode() {
+        var code = document.getElementById('adminCodeInput').value.trim().toUpperCase();
+        var msg = document.getElementById('adminMsg');
+        if (validCodes.indexOf(code) !== -1) {
+            localStorage.setItem("my_store_id", code);
+            window.location.href = "orders.html";
+        } else {
+            msg.innerText = "❌ كود التفعيل غير صحيح! تأكد من كتابته بشكل صحيح.";
+            msg.style.display = 'block';
+        }
+    }
+
+    function openLoginModal() {
+        document.getElementById('loginMsg').style.display = 'none';
+        document.getElementById('loginModal').style.display = 'flex';
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+    }
+
+    function checkCustomer() {
+        var cust = JSON.parse(localStorage.getItem('groceryCustomer') || 'null');
+        if (!cust || !cust.name) {
+            document.getElementById('loginModal').style.display = 'flex';
+        } else {
+            document.getElementById('welcomeText').innerText = "أهلاً، " + cust.name;
+            document.getElementById('custName').value = cust.name;
+            document.getElementById('custPhone').value = cust.phone;
+            document.getElementById('custAddress').value = cust.address;
+        }
+    }
+
+    function saveCustomerData() {
+        var name = document.getElementById('custName').value.trim();
+        var phone = document.getElementById('custPhone').value.trim();
+        var address = document.getElementById('custAddress').value.trim();
+        var msg = document.getElementById('loginMsg');
+        if (!name || !phone || !address) {
+            msg.innerText = "يرجى تعبئة جميع الحقول!";
+            msg.style.display = 'block';
+            return;
+        }
+        localStorage.setItem('groceryCustomer', JSON.stringify({ name: name, phone: phone, address: address }));
+        document.getElementById('loginModal').style.display = 'none';
+        checkCustomer();
+    }
+</script>
+
 <script type="module">
     const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
     const { initializeApp } = await import(base + "firebase-app.js");
@@ -102,66 +194,18 @@
     const db = getFirestore(app);
     let allProducts = [], cart = [];
 
-    const validCodes = [
-        "ST-8492","ST-3910","ST-7264","ST-1583","ST-9047","ST-6321","ST-4819","ST-2750","ST-5194","ST-8632",
-        "ST-1409","ST-7935","ST-3284","ST-6517","ST-9402","ST-2846","ST-5713","ST-8105","ST-4398","ST-6924",
-        "ST-1752","ST-9638","ST-3041","ST-7589","ST-5206","ST-8841","ST-2197","ST-6473","ST-4915","ST-7308",
-        "ST-1864","ST-9251","ST-3792","ST-5480","ST-8016","ST-2639","ST-6174","ST-4528","ST-7891","ST-3405",
-        "ST-9162","ST-5837","ST-2094","ST-6748","ST-4182","ST-8359","ST-1926","ST-7410","ST-3685","ST-9503"
-    ];
-
     const urlParams = new URLSearchParams(window.location.search);
     let storeId = urlParams.get('store');
     if (storeId) {
-        storeId = storeId.trim();
+        storeId = storeId.trim().toUpperCase();
         localStorage.setItem("visitor_store_id", storeId);
     } else {
         storeId = localStorage.getItem("my_store_id") || localStorage.getItem("visitor_store_id");
     }
 
-    window.openAdminLock = () => {
-        const savedAdminStore = localStorage.getItem("my_store_id");
-        if (savedAdminStore && validCodes.includes(savedAdminStore)) {
-            window.location.href = "orders.html";
-            return;
-        }
-        const pass = prompt("🔒 أدخل كود التفعيل الخاص بمتجرك:");
-        if (pass && validCodes.includes(pass.trim())) {
-            localStorage.setItem("my_store_id", pass.trim());
-            window.location.href = "orders.html";
-        } else if (pass !== null) {
-            alert("❌ كود التفعيل غير صحيح! يرجى الحصول على كود رسمي من المطور.");
-        }
-    };
-
-    function checkCustomer() {
-        const cust = JSON.parse(localStorage.getItem('groceryCustomer'));
-        if (!cust || !cust.name) {
-            document.getElementById('loginModal').style.display = 'flex';
-        } else {
-            document.getElementById('welcomeText').innerText = `أهلاً، ${cust.name}`;
-            document.getElementById('custName').value = cust.name;
-            document.getElementById('custPhone').value = cust.phone;
-            document.getElementById('custAddress').value = cust.address;
-        }
-    }
-
-    window.saveCustomerData = () => {
-        const name = document.getElementById('custName').value.trim();
-        const phone = document.getElementById('custPhone').value.trim();
-        const address = document.getElementById('custAddress').value.trim();
-        if (!name || !phone || !address) return alert("يرجى تعبئة جميع الحقول!");
-        localStorage.setItem('groceryCustomer', JSON.stringify({ name, phone, address }));
-        document.getElementById('loginModal').style.display = 'none';
-        checkCustomer();
-    };
-
-    window.openLoginModal = () => document.getElementById('loginModal').style.display = 'flex';
-    window.closeModal = (id) => document.getElementById(id).style.display = 'none';
-
     window.openMyOrders = async () => {
-        if (!storeId) return alert("لم يتم تحديد متجر!");
-                const cust = JSON.parse(localStorage.getItem('groceryCustomer'));
+        if (!storeId) { openAdminModal(); return; }
+        const cust = JSON.parse(localStorage.getItem('groceryCustomer') || 'null');
         if (!cust || !cust.phone) return openLoginModal();
         document.getElementById('myOrdersModal').style.display = 'flex';
         const listDiv = document.getElementById('myOrdersList');
@@ -177,14 +221,7 @@
             snap.forEach(docSnap => {
                 const ord = docSnap.data();
                 const itemsTxt = ord.items.map(i => "• " + i.name + " (×" + i.qty + ")").join('<br>');
-                listDiv.innerHTML += `
-                    <div class="my-order-box">
-                        <div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom:5px;">
-                            <span>الحالة: ${ord.status || 'قيد التجهيز'}</span>
-                            <span style="color:#27ae60;">المجموع: ${ord.total}</span>
-                        </div>
-                        <div>${itemsTxt}</div>
-                    </div>`;
+                listDiv.innerHTML += '<div class="my-order-box"><div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom:5px;"><span>الحالة: ' + (ord.status || 'قيد التجهيز') + '</span><span style="color:#27ae60;">المجموع: ' + ord.total + '</span></div><div>' + itemsTxt + '</div></div>';
             });
         } catch (e) { listDiv.innerHTML = "<p>حدث خطأ أثناء جلب الطلبات.</p>"; }
     };
@@ -198,11 +235,7 @@
             renderProducts(allProducts);
         });
     } else {
-        document.getElementById('productsGrid').innerHTML = `
-            <div style="text-align:center; grid-column: 1/-1; padding: 30px;">
-                <p style="margin-bottom:15px; font-weight:bold;">👋 أهلاً بك! لم يتم تحديد متجر بعد.</p>
-                <p style="color:#666; font-size:0.9rem;">إذا كنت زبوناً: امسح باركود المحل.<br>إذا كنت صاحب المحل: اضغط على القفل 🔒 بالأعلى وأدخل كود التفعيل.</p>
-            </div>`;
+        document.getElementById('productsGrid').innerHTML = '<div style="text-align:center; grid-column: 1/-1; padding: 30px;"><p style="margin-bottom:15px; font-weight:bold;">👋 أهلاً بك! لم يتم تحديد متجر بعد.</p><p style="color:#666; font-size:0.9rem; margin-bottom:15px;">إذا كنت زبوناً: امسح باركود المحل.<br>إذا كنت صاحب المحل: اضغط على الزر أدناه لإدخال كود التفعيل.</p><button type="button" class="btn-primary" style="max-width:250px;" onclick="openAdminModal()">🔒 إدخال كود التفعيل</button></div>';
     }
 
     function renderProducts(products) {
@@ -211,14 +244,10 @@
             grid.innerHTML = '<p style="text-align:center; grid-column: 1/-1; padding: 20px;">لا توجد منتجات مضافة في هذا المتجر حالياً.</p>';
             return;
         }
-        grid.innerHTML = products.map(p => `
-            <div class="product-card">
-                ${p.image && p.image.startsWith('http') ? `<img src="${p.image}" class="product-img">` : `<div class="product-icon">${p.image || '📦'}</div>`}
-                <div class="product-title">${p.name}</div>
-                <div class="product-price">${p.price}</div>
-                <button class="add-btn" onclick="addToCart('${p.id}')">+ أضف للسلة</button>
-            </div>
-        `).join('');
+        grid.innerHTML = products.map(p => {
+            const imgHtml = (p.image && p.image.startsWith('http')) ? '<img src="' + p.image + '" class="product-img">' : '<div class="product-icon">' + (p.image || '📦') + '</div>';
+            return '<div class="product-card">' + imgHtml + '<div class="product-title">' + p.name + '</div><div class="product-price">' + p.price + '</div><button type="button" class="add-btn" onclick="addToCart(\'' + p.id + '\')">+ أضف للسلة</button></div>';
+        }).join('');
     }
 
     window.filterProducts = () => {
@@ -244,16 +273,8 @@
     }
 
     window.openCartModal = () => {
-        document.getElementById('cartItemsContainer').innerHTML = cart.map((item, idx) => `
-            <div class="cart-item">
-                <div><strong>${item.name}</strong><br><small>${item.price} × ${item.qty}</small></div>
-                <div class="qty-controls">
-                    <button onclick="changeQty(${idx}, 1)">+</button>
-                    <span style="margin: 0 8px;">${item.qty}</span>
-                    <button onclick="changeQty(${idx}, -1)">-</button>
-                </div>
-            </div>
-        `).join('');
+        document.getElementById('orderMsg').style.display = 'none';
+        document.getElementById('cartItemsContainer').innerHTML = cart.map((item, idx) => '<div class="cart-item"><div><strong>' + item.name + '</strong><br><small>' + item.price + ' × ' + item.qty + '</small></div><div class="qty-controls"><button type="button" onclick="changeQty(' + idx + ', 1)">+</button><span style="margin: 0 8px;">' + item.qty + '</span><button type="button" onclick="changeQty(' + idx + ', -1)">-</button></div></div>').join('');
         document.getElementById('cartModal').style.display = 'flex';
     };
 
@@ -266,18 +287,24 @@
     };
 
     window.submitOrder = async () => {
-        if (!storeId) return alert("يرجى مسح باركود المتجر أولاً!");
-        const cust = JSON.parse(localStorage.getItem('groceryCustomer'));
+        if (!storeId) return;
+        const cust = JSON.parse(localStorage.getItem('groceryCustomer') || 'null');
         if (!cust) return openLoginModal();
         if (cart.length === 0) return;
         const btn = document.getElementById('confirmOrderBtn');
+        const msg = document.getElementById('orderMsg');
         btn.disabled = true; btn.innerText = "جاري الإرسال...";
         const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.qty), 0);
         try {
             await addDoc(collection(db, "stores", storeId, "orders"), { customer: cust, items: cart, total: total, status: "جديد", createdAt: serverTimestamp() });
-            alert("✅ تم إرسال طلبك بنجاح! يمكنك متابعته من زر (طلباتي).");
-            cart = []; updateCartUI(); closeModal('cartModal');
-        } catch (e) { alert("خطأ: " + e.message); }
+            msg.innerText = "✅ تم إرسال طلبك بنجاح! يمكنك متابعته من زر (طلباتي).";
+            msg.style.display = 'block';
+            cart = []; updateCartUI();
+            setTimeout(() => closeModal('cartModal'), 1500);
+        } catch (e) {
+            msg.innerText = "❌ حدث خطأ أثناء الإرسال: " + e.message;
+            msg.style.display = 'block';
+        }
         finally { btn.disabled = false; btn.innerText = "✅ أوكيه - إرسال الطلب للبائع"; }
     };
 </script>
