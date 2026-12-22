@@ -11,6 +11,7 @@
         nav a { color: white; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 0.9rem; background: rgba(255,255,255,0.1); }
         nav a.active { background: #27ae60; font-weight: bold; }
         .container { max-width: 600px; margin: 20px auto; padding: 0 15px; }
+        .store-badge { text-align: center; background: #eafaf1; color: #27ae60; padding: 6px; border-radius: 6px; margin-bottom: 15px; font-weight: bold; font-size: 0.9rem; }
         .order-card { background: white; padding: 15px; border-radius: 12px; margin-bottom: 15px; border-right: 5px solid #27ae60; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
         .order-header { display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 10px; }
         .order-items { background: #f9f9f9; padding: 10px; border-radius: 8px; margin: 10px 0; }
@@ -25,15 +26,23 @@
     <a href="index.html">🛒 المتجر</a>
 </nav>
 <div class="container">
-    <h2 style="margin-bottom: 15px; color: #2c3e50;">📥 طلبات الزبائن المباشرة</h2>
+    <h2 style="margin-bottom: 10px; color: #2c3e50;">📥 طلبات الزبائن المباشرة</h2>
+    <div class="store-badge" id="storeBadge">جاري التحقق من الصلاحية...</div>
     <div id="ordersContainer">جاري انتظار الطلبات...</div>
 </div>
 <script type="module">
-    if (sessionStorage.getItem("adminAuth") !== "true") {
-        const p = prompt("🔒 أدخل كلمة مرور المدير:");
-        if (p === "1234567") sessionStorage.setItem("adminAuth", "true");
-        else window.location.href = "index.html";
+    let storeId = localStorage.getItem("my_store_id");
+    if (!storeId) {
+        const inputCode = prompt("🔒 الإدارة مغلقة! أدخل الكود السري لمتجرك:");
+        if (inputCode && inputCode.trim() !== "") {
+            storeId = inputCode.trim();
+            localStorage.setItem("my_store_id", storeId);
+        } else {
+            window.location.href = "index.html";
+        }
     }
+    document.getElementById("storeBadge").innerText = "وضع المدير نشط | متجر: " + storeId;
+
     const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
     const { initializeApp } = await import(base + "firebase-app.js");
     const { getFirestore, collection, onSnapshot, doc, deleteDoc, query, orderBy } = await import(base + "firebase-firestore.js");
@@ -49,7 +58,7 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
-    const q = query(collection(db, "orders"), orderBy("createdAt", "desc"));
+    const q = query(collection(db, "stores", storeId, "orders"), orderBy("createdAt", "desc"));
 
     onSnapshot(q, (snapshot) => {
         const container = document.getElementById('ordersContainer');
@@ -70,7 +79,7 @@
     });
 
     window.completeOrder = async (id) => {
-        if (confirm("هل تم تسليم الطلب وتريد إزالته من القائمة؟")) await deleteDoc(doc(db, "orders", id));
+        if (confirm("هل تم تسليم الطلب وتريد إزالته من القائمة؟")) await deleteDoc(doc(db, "stores", storeId, "orders", id));
     };
 </script>
 </body>
