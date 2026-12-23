@@ -69,7 +69,7 @@
         <div id="adminMsg" class="msg-box msg-err"></div>
         <div class="form-group">
             <label>أدخل كود التفعيل الخاص بمتجرك:</label>
-            <input type="text" id="adminCodeInput" placeholder="مثال: ST-8492" style="text-align:center; direction:ltr; font-weight:bold;">
+            <input type="text" id="adminCodeInput" placeholder="أدخل الكود السري" style="text-align:center; direction:ltr; font-weight:bold;">
         </div>
         <button type="button" class="btn-primary" onclick="verifyAdminCode()">دخول للوحة التحكم</button>
         <button type="button" class="btn-close" onclick="closeModal('adminModal')">إلغاء</button>
@@ -115,11 +115,6 @@
     ];
 
     function openAdminModal() {
-        var saved = localStorage.getItem("my_store_id");
-        if (saved && validCodes.indexOf(saved) !== -1) {
-            window.location.href = "orders.html";
-            return;
-        }
         document.getElementById('adminMsg').style.display = 'none';
         document.getElementById('adminCodeInput').value = '';
         document.getElementById('adminModal').style.display = 'flex';
@@ -130,9 +125,10 @@
         var msg = document.getElementById('adminMsg');
         if (validCodes.indexOf(code) !== -1) {
             localStorage.setItem("my_store_id", code);
+            localStorage.setItem("visitor_store_id", code);
             window.location.href = "orders.html";
         } else {
-            msg.innerText = "❌ كود التفعيل غير صحيح! تأكد من كتابته بشكل صحيح.";
+            msg.innerText = "❌ كود التفعيل غير صحيح! هذه الصفحة لصاحب المتجر فقط.";
             msg.style.display = 'block';
         }
     }
@@ -173,7 +169,6 @@
         checkCustomer();
     }
 </script>
-
 <script type="module">
     const base = "https://www." + "gstatic.com" + "/firebasejs/10.7.1/";
     const { initializeApp } = await import(base + "firebase-app.js");
@@ -197,9 +192,12 @@
     if (storeId) {
         storeId = storeId.trim().toUpperCase();
         localStorage.setItem("visitor_store_id", storeId);
+        localStorage.removeItem("my_store_id");
     } else {
-        storeId = localStorage.getItem("my_store_id") || localStorage.getItem("visitor_store_id");
+        storeId = localStorage.getItem("visitor_store_id") || localStorage.getItem("my_store_id");
     }
+
+    const curr = (storeId === "ST-8492") ? " د.ك" : "";
 
     window.openMyOrders = async () => {
         if (!storeId) { openAdminModal(); return; }
@@ -219,13 +217,13 @@
             snap.forEach(docSnap => {
                 const ord = docSnap.data();
                 const itemsTxt = ord.items.map(i => "• " + i.name + " (×" + i.qty + ")").join('<br>');
-                listDiv.innerHTML += '<div class="my-order-box"><div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom:5px;"><span>الحالة: ' + (ord.status || 'قيد التجهيز') + '</span><span style="color:#27ae60;">المجموع: ' + ord.total + '</span></div><div>' + itemsTxt + '</div></div>';
+                listDiv.innerHTML += '<div class="my-order-box"><div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom:5px;"><span>الحالة: ' + (ord.status || 'قيد التجهيز') + '</span><span style="color:#27ae60;">المجموع: ' + ord.total + curr + '</span></div><div>' + itemsTxt + '</div></div>';
             });
         } catch (e) { listDiv.innerHTML = "<p>حدث خطأ أثناء جلب الطلبات.</p>"; }
     };
 
     if (storeId) {
-        document.getElementById('storeHeaderTitle').innerText = "🛒 متجر: " + storeId;
+        document.getElementById('storeHeaderTitle').innerText = "🛒 أهلاً بك في المتجر";
         checkCustomer();
         onSnapshot(collection(db, "stores", storeId, "products"), (snapshot) => {
             allProducts = [];
@@ -244,7 +242,7 @@
         }
         grid.innerHTML = products.map(p => {
             const imgHtml = (p.image && p.image.startsWith('http')) ? '<img src="' + p.image + '" class="product-img">' : '<div class="product-icon">' + (p.image || '📦') + '</div>';
-            return '<div class="product-card">' + imgHtml + '<div class="product-title">' + p.name + '</div><div class="product-price">' + p.price + '</div><button type="button" class="add-btn" onclick="addToCart(\'' + p.id + '\')">+ أضف للسلة</button></div>';
+            return '<div class="product-card">' + imgHtml + '<div class="product-title">' + p.name + '</div><div class="product-price">' + p.price + curr + '</div><button type="button" class="add-btn" onclick="addToCart(\'' + p.id + '\')">+ أضف للسلة</button></div>';
         }).join('');
     }
 
@@ -263,16 +261,16 @@
 
     function updateCartUI() {
         const count = cart.reduce((sum, item) => sum + item.qty, 0);
-        const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.qty), 0);
+        const total = Number(cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.qty), 0).toFixed(3));
         document.getElementById('cartCount').innerText = count;
-        document.getElementById('cartTotal').innerText = total;
-        document.getElementById('modalTotal').innerText = total;
+        document.getElementById('cartTotal').innerText = total + curr;
+        document.getElementById('modalTotal').innerText = total + curr;
         document.getElementById('cartBar').style.display = count > 0 ? 'flex' : 'none';
     }
 
     window.openCartModal = () => {
         document.getElementById('orderMsg').style.display = 'none';
-        document.getElementById('cartItemsContainer').innerHTML = cart.map((item, idx) => '<div class="cart-item"><div><strong>' + item.name + '</strong><br><small>' + item.price + ' × ' + item.qty + '</small></div><div class="qty-controls"><button type="button" onclick="changeQty(' + idx + ', 1)">+</button><span style="margin: 0 8px;">' + item.qty + '</span><button type="button" onclick="changeQty(' + idx + ', -1)">-</button></div></div>').join('');
+        document.getElementById('cartItemsContainer').innerHTML = cart.map((item, idx) => '<div class="cart-item"><div><strong>' + item.name + '</strong><br><small>' + item.price + curr + ' × ' + item.qty + '</small></div><div class="qty-controls"><button type="button" onclick="changeQty(' + idx + ', 1)">+</button><span style="margin: 0 8px;">' + item.qty + '</span><button type="button" onclick="changeQty(' + idx + ', -1)">-</button></div></div>').join('');
         document.getElementById('cartModal').style.display = 'flex';
     };
 
@@ -292,7 +290,7 @@
         const btn = document.getElementById('confirmOrderBtn');
         const msg = document.getElementById('orderMsg');
         btn.disabled = true; btn.innerText = "جاري الإرسال...";
-        const total = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.qty), 0);
+        const total = Number(cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.qty), 0).toFixed(3));
         try {
             await addDoc(collection(db, "stores", storeId, "orders"), { customer: cust, items: cart, total: total, status: "جديد", createdAt: serverTimestamp() });
             msg.innerText = "✅ تم إرسال طلبك بنجاح! يمكنك متابعته من زر (طلباتي).";
